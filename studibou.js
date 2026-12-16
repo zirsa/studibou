@@ -16,6 +16,7 @@ document.addEventListener('keydown', e => {
 function expand(items, selected) {
   items.forEach((item, i) => {
     item.classList.toggle('active', i === selected);
+    item.querySelector('button b').textContent = i === selected ? '−' : '+';
     item.querySelector('button').setAttribute('aria-expanded', String(i === selected));
     item.querySelector('.accordion-body').setAttribute('aria-hidden', String(i !== selected));
   });
@@ -54,12 +55,35 @@ if (gallery) {
 }
 
 const brief = document.querySelector('#brief');
-brief?.addEventListener('submit', event => {
-  event.preventDefault();
-  const data = new FormData(brief);
-  if (data.get('website')) return;
-  const body = ['name','email','company','topic','budget','timing'].filter(key => data.get(key))
-    .map(key => key.toUpperCase() + ': ' + data.get(key)).concat('',data.get('message')).join('\r\n');
-  brief.querySelector('[role=status]').textContent = 'Please send the draft in your email app. If it did not open, email studibou.design@gmail.com directly.';
-  location.href = 'mailto:studibou.design@gmail.com?subject=Studibou%20project%20inquiry&body=' + encodeURIComponent(body);
-});
+
+if (brief) {
+  const email = 'studibou.design@gmail.com';
+  const status = brief.querySelector('[role=status]');
+  const manual = document.querySelector('#manual-copy');
+  const addressStatus = document.querySelector('.direct [role=status]');
+  function note() {
+    const fields = new FormData(brief);
+    return ['name','email','budget','timing'].filter(key => fields.get(key))
+      .map(key => key.toUpperCase() + ': ' + fields.get(key)).concat('', fields.get('message')).join('\r\n');
+  }
+  async function copy(value, target, confirmation) {
+    try {
+      await navigator.clipboard.writeText(value);
+      target.textContent = confirmation;
+      manual.hidden = true;
+    } catch {
+      manual.hidden = false;
+      manual.value = value;
+      manual.focus();
+      manual.select();
+      target.textContent = 'Select Copy on your device to copy the highlighted text.';
+    }
+  }
+  document.querySelector('#copy-address').onclick = () => copy(email, addressStatus, 'Email address copied.');
+  document.querySelector('#copy-note').onclick = () => copy(note(), status, 'Note copied. Paste it into an email to ' + email + '.');
+  brief.addEventListener('submit', event => {
+    event.preventDefault();
+    status.textContent = 'Press Send in your email app. If it didn’t open, copy your note and email ' + email + '.';
+    location.href = 'mailto:' + email + '?subject=Studibou%20project%20inquiry&body=' + encodeURIComponent(note());
+  });
+}
