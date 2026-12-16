@@ -146,5 +146,150 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
     entry.target.animate([{opacity:.4,transform:'translateY(24px)'},{opacity:1,transform:'none'}],
       {duration:580,easing:'cubic-bezier(.18,.75,.2,1)'});
   }),{threshold:.08});
-  document.querySelectorAll('.piece,.chapter-images,.example,.studio-note').forEach(node=>watch.observe(node));
+  document.querySelectorAll('.print,.chapter-images,.example>a,.studio-note>a').forEach(node=>watch.observe(node));
+}
+
+// Measure wrapped lines only when they approach the viewport. Restore the
+// original text after the reveal so selection and subsequent reflow stay native.
+const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+if (!quiet.matches && 'IntersectionObserver' in window && Element.prototype.animate) {
+  const rise = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      rise.unobserve(target);
+      if (quiet.matches || !target.isConnected) continue;
+      // Paint clipped copies over the real text. Its native wrapping and
+      // baseline remain untouched, even with mixed italic and display fonts.
+      target.classList.remove('rise-ready');
+      const rect = target.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      const line = parseFloat(getComputedStyle(target).lineHeight);
+      const count = Math.max(1,Math.round(rect.height/line));
+      const pitch = rect.height/count;
+      const start = target.matches('.pitch p') ? 230 : target.matches('.pitch h2') ? 65 : 0;
+      const layers = [];
+      const animations = [];
+      const original = target.style.opacity;
+      const parent = target.parentElement;
+
+      if (getComputedStyle(parent).position === 'static') parent.style.position='relative';
+      const origin = parent.getBoundingClientRect();
+      for (let i=0;i<count;i++) {
+        const mask = document.createElement('div');
+        mask.setAttribute('aria-hidden','true');
+        mask.className='line-window';
+        const top = i*pitch - (i===0 ? 9 : 0);
+        const bottom = (i+1)*pitch + (i===count-1 ? 9 : 0);
+        Object.assign(mask.style,{left:(rect.left-origin.left-parent.clientLeft-12)+'px',top:(rect.top-origin.top-parent.clientTop+top)+'px',width:(rect.width+24)+'px',height:(bottom-top)+'px'});
+        const copy = target.cloneNode(true);
+        copy.removeAttribute('id');
+        const style=getComputedStyle(target);
+        for(const key of ['fontFamily','fontSize','fontStyle','fontWeight','lineHeight','letterSpacing','textAlign','textWrap','color','textTransform','overflowWrap','wordSpacing']) copy.style[key]=style[key];
+        Object.assign(copy.style,{position:'absolute',left:'12px',top:(-top)+'px',margin:'0',width:rect.width+'px',maxWidth:'none',height:rect.height+'px',opacity:1});
+        copy.style.clipPath = 'inset('+top+'px -12px '+(rect.height-bottom)+'px -12px)';
+        mask.append(copy);
+        parent.append(mask);
+        layers.push(mask);
+        animations.push(copy.animate([{transform:'translateY('+pitch+'px)',opacity:0},{transform:'none',opacity:1}],
+          {duration:720,delay:start+i*100,easing:'cubic-bezier(.18,.82,.22,1)',fill:'backwards'}));
+      }
+      target.style.opacity='0';
+      const restore = () => {
+        target.style.opacity=original;
+        layers.forEach(layer=>layer.remove());
+        window.removeEventListener('resize',restore);
+      };
+      window.addEventListener('resize',restore,{once:true});
+      Promise.allSettled(animations.map(a=>a.finished)).then(restore);
+    }
+  },{threshold:0.06});
+  const textTargets = document.querySelectorAll('.pitch h2,.pitch p,.index-head h1,.index-head h2,.studio-note h2,.studio-note p,.cta h2,.cta p,.about-intro h1,.about-intro-copy p,.example h2,.contact-section h1,.contact-section>p,.case-details h1,.case-tagline,.caption h2,.piece p,.mobile-chapter-body,.case-invite p,.faq aside h2');
+  const observeText=()=>textTargets.forEach(el=>rise.observe(el));
+  textTargets.forEach(el=>{if(el.getBoundingClientRect().top<innerHeight)el.classList.add('rise-ready')});
+  setTimeout(()=>textTargets.forEach(el=>el.classList.remove('rise-ready')),1500);
+  if(document.fonts) Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,650))]).then(observeText);
+  else observeText();
+}
+
+// Project a bevelled, translucent red extrusion around the SVG's original Y axis.
+const mark = document.querySelector('.glass-hit');
+if (mark) {
+  const canvas = mark.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  let frame = 0, t0 = 0, hover = false, focus = false, until = 0;
+  const turn = 3400;
+  function draw(time) {
+    const angle = quiet.matches ? .55 : (time-t0)*2*Math.PI/turn + .32;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    ctx.setTransform(canvas.width/80,0,0,canvas.height/343.551,canvas.width/2,0);
+    ctx.clearRect(-40,0,80,344);
+    function block(y,h,r,b,depth) {
+      const segments = 96, rows = [];
+      // Rounded rectangular cross sections, narrowing only below the shoulder.
+      for (let j=0;j<=segments;j++) {
+        const a = j*Math.PI*2/segments;
+        const rounded = v=>Math.sign(v)*Math.pow(Math.abs(v),.48);
+        const x=rounded(Math.cos(a)), z=rounded(Math.sin(a))*depth;
+        const project = width=>x*width*c+z*s;
+        rows.push({top:project(r),bottom:project(b),z:z*c-x*r*s});
+      }
+      const sides=[];
+      for(let j=0;j<segments;j++){
+        const a=rows[j], d=rows[j+1];
+        if(d.top<=a.top) continue;
+        const normal=Math.atan2(a.z-d.z,d.top-a.top);
+        const light=Math.pow(Math.max(0,Math.cos(normal+.62+.24*s)),24);
+        const rim=Math.pow(Math.abs(Math.sin(normal)),3);
+        const shine=Math.min(1,light*.94+rim*.92);
+        sides.push({a,d,shine});
+      }
+      const edge=Math.max(...rows.map(p=>p.top));
+      const end=Math.max(...rows.map(p=>p.bottom));
+      const shoulder=r===b?0:h*.56;
+      function outline(){
+        ctx.beginPath();
+        ctx.moveTo(-edge+5,y);ctx.lineTo(edge-5,y);ctx.quadraticCurveTo(edge,y,edge,y+5);
+        ctx.lineTo(edge,y+shoulder+4);ctx.lineTo(end,y+h-5);ctx.quadraticCurveTo(end,y+h,end-5,y+h);
+        ctx.lineTo(-end+5,y+h);ctx.quadraticCurveTo(-end,y+h,-end,y+h-5);
+        ctx.lineTo(-edge,y+shoulder+4);ctx.lineTo(-edge,y+5);ctx.quadraticCurveTo(-edge,y,-edge+5,y);
+        ctx.closePath();
+      }
+      ctx.save();outline();ctx.clip();
+      const ruby=ctx.createLinearGradient(-edge,0,edge,0);
+      ['#600006','#ff7964','#fb2a17','#b20604','#ff3820','#790006'].forEach((col,i)=>ruby.addColorStop([0,.08,.22,.64,.88,1][i],col));
+      ctx.fillStyle=ruby;ctx.fillRect(-edge,y,edge*2,h);
+      for(const {a,d,shine} of sides){
+        ctx.fillStyle='rgba(255,238,217,'+shine*.78+')';
+        ctx.beginPath();ctx.moveTo(a.top-.16,y);ctx.lineTo(d.top+.16,y);ctx.lineTo(d.top+.16,y+shoulder);
+        ctx.lineTo(d.bottom+.16,y+h);ctx.lineTo(a.bottom-.16,y+h);ctx.lineTo(a.top-.16,y+shoulder);ctx.fill();
+      }
+      const reflection=ctx.createLinearGradient(0,y,0,y+h);
+      const band=.32+.17*s;
+      [[0,'#fff7'],[.045,'#fff0'],[band,'#fff0'],[band+.08,'#fff6'],[band+.085,'#fff0'],[.83,'#52000644'],[.97,'#ffad9777'],[1,'#fff9']].forEach(([p,col])=>reflection.addColorStop(p,col));
+      ctx.fillStyle=reflection;ctx.fillRect(-edge,y,edge*2,h);
+      outline();ctx.strokeStyle='#790908';ctx.lineWidth=2.4;ctx.stroke();
+      outline();ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();
+      ctx.restore();
+    }
+    block(4.77,245.74,26.24,19.56,12);
+    block(288.2,50.58,25.29,25.29,12);
+    if (!quiet.matches && (hover || focus || time<until)) frame=requestAnimationFrame(draw);
+    else frame=0;
+    if(!hover && !focus && time>=until)mark.parentElement.classList.remove('glassy');
+  }
+  function play(){
+    if(!ctx)return;
+    mark.parentElement.classList.add('glassy');
+    if(!frame){t0=performance.now();frame=requestAnimationFrame(draw)}
+  }
+  function stop(){
+    if(hover || focus || performance.now()<until)return;
+    mark.parentElement.classList.remove('glassy');
+    cancelAnimationFrame(frame);frame=0;
+  }
+  mark.onpointerenter=e=>{if(e.pointerType!=='touch'){hover=true;play()}};
+  mark.onpointerleave=()=>{hover=false;stop()};
+  mark.onfocus=()=>{focus=mark.matches(':focus-visible');if(focus)play()};
+  mark.onblur=()=>{focus=false;stop()};
+  mark.onclick=()=>{if(!hover){until=performance.now()+turn;play();setTimeout(stop,turn+50)}};
 }

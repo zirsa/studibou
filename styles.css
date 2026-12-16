@@ -426,7 +426,7 @@ h2{font-size:48px}
 .viewer button{flex:none}
 body:has(.viewer[open]){overflow:hidden}
 @media(prefers-reduced-motion:no-preference){
-.intro h1{animation:stamp .8s cubic-bezier(.16,.78,.22,1)}
+.intro h1{animation:none}
 .stage{animation:unfold .9s cubic-bezier(.18,.85,.23,1)}
 .viewer[open] img{animation:stamp .35s ease-out}
 @keyframes unfold{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
@@ -457,3 +457,61 @@ body:has(.viewer[open]){overflow:hidden}
 .slide span{bottom:24px}
 @media(max-width:760px){.slide span{bottom:16px}.stage{min-height:218px}}
 @media(max-width:355px){.rail{flex-wrap:wrap}#feature{max-width:42%}}
+
+/* Keep the artwork, caption and controls on the same grid at every width. */
+.opening{grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:clamp(28px,4vw,72px);max-width:1880px;margin-inline:auto}
+.intro,.pitch,.show,.piece,.caption>* , .case-details,.case-gallery,.index-head>*{min-width:0}
+.intro{gap:clamp(32px,4vw,72px)}
+.signature{position:relative;line-height:0;width:100%;aspect-ratio:1280/343.551;isolation:isolate}
+.signature svg{display:block;width:100%;height:auto;overflow:visible}
+.glass-hit{position:absolute;inset:0 auto 0 53.8324%;width:6.25%;height:100%;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+.glass-hit canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.glass-hit canvas,.flat-mark{transition:opacity .18s}
+.signature.glassy .flat-mark{opacity:0}
+.glassy canvas{opacity:1}
+.stage{width:100%;isolation:isolate;min-height:clamp(400px,39vw,710px)}
+.rail{display:grid;grid-template-columns:auto minmax(0,1fr) 44px 44px;min-height:62px}
+#feature{max-width:none;line-height:1.3}
+.rail button{padding:0}
+.pitch h2{font-size:clamp(48px,6.1vw,106px);line-height:1.06}
+.actions{gap:16px}
+.caption h2,.case-details h1{overflow-wrap:normal}
+.caption{flex-wrap:wrap;gap:4px 16px}
+.caption small{text-align:left}
+.case-details h1{font-size:clamp(44px,4.35vw,70px)}
+.case-details{min-height:0}
+.site-footer .meta{flex-wrap:wrap}
+.faq-grid{grid-template-columns:minmax(0,2fr) minmax(244px,1fr)}
+@media(max-width:980px){
+ .pitch h2{font-size:clamp(44px,6.25vw,58px)}
+ .actions{gap:12px}
+ .case-shell{padding:24px;gap:22px}
+ .case-details h1{font-size:44px}
+ .chapter-images{grid-template-columns:1fr}
+ .cta{gap:24px}
+}
+@media(max-width:760px){
+ .opening,.faq-grid,.studio-note,.example,.folio{grid-template-columns:minmax(0,1fr)}
+ .opening{gap:20px}
+ .intro{gap:22px}
+ .pitch h2{font-size:clamp(40px,11.7vw,68px)}
+ .pitch p{max-width:44ch}
+ .actions{gap:16px}
+ .stage{min-height:0;flex:none;aspect-ratio:1.28}
+ .rail{gap:8px;min-height:56px}
+ .index-head{flex-wrap:wrap;gap:12px}
+ .index-head h1,.index-head h2{font-size:clamp(36px,9.8vw,56px)}
+ .case-shell{padding:24px 20px}
+ .case-details h1{font-size:clamp(44px,13vw,64px)}
+ .case-details{height:auto}
+ .site-footer nav{gap:14px;flex-wrap:wrap}
+ .about-intro h1,.contact-section h1,.cta h2{font-size:clamp(40px,10.9vw,62px)}
+}
+@media(max-width:365px){
+ .actions .button{gap:10px;padding-inline:10px}
+ .rail{font-size:11px;gap:6px}
+ .contact-form{padding-inline:14px}
+}
+.line-window{position:absolute;overflow:hidden;pointer-events:none;user-select:none;z-index:1}
+@media(prefers-reduced-motion:no-preference){.rise-ready{opacity:0}}
+
