@@ -87,3 +87,64 @@ if (brief) {
     location.href = 'mailto:' + email + '?subject=Studibou%20project%20inquiry&body=' + encodeURIComponent(note());
   });
 }
+
+const slides = [...document.querySelectorAll('.slide')];
+if (slides.length) {
+  let current = 0, start;
+  function show(step) {
+    slides[current].inert = true;
+    current = (current + step + slides.length) % slides.length;
+    slides[current].inert = false;
+    document.querySelector('#counter').textContent = '0' + (current + 1) + ' / 04';
+    document.querySelector('#feature').textContent = slides[current].querySelector('img').alt.replace(' — ', ' · ');
+  }
+  document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => show(Number(b.dataset.step)));
+  const stage = document.querySelector('.stage');
+  stage.addEventListener('touchstart', e => start = e.touches[0], {passive:true});
+  stage.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.clientX;
+    if (Math.abs(dx)>48 && Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-start.clientY)) show(dx<0?1:-1);
+    start = null;
+  });
+}
+if (gallery) {
+  const images = [...gallery.querySelectorAll('.chapter-images img')];
+  const viewer = document.createElement('dialog');
+  viewer.className = 'viewer';
+  viewer.setAttribute('aria-label','Project gallery');
+  viewer.innerHTML = '<img alt=""><div><span aria-live="polite"></span><button aria-label="Previous image">←</button><button aria-label="Next image">→</button><button aria-label="Close gallery">×</button></div>';
+  document.body.append(viewer);
+  let pos = 0;
+  function select(index) {
+    pos = (index + images.length) % images.length;
+    const img = viewer.querySelector('img');
+    img.src = images[pos].src;
+    img.alt = images[pos].alt;
+    viewer.querySelector('span').textContent = (pos+1)+' / '+images.length+' · '+img.alt;
+  }
+  images.forEach((img,i) => {
+    img.tabIndex = 0;
+    img.setAttribute('role','button');
+    img.setAttribute('aria-label','Enlarge '+img.alt);
+    img.onclick = () => {select(i);viewer.showModal()};
+    img.onkeydown = e => {if (['Enter',' '].includes(e.key)) {e.preventDefault();img.click()}};
+  });
+  const [back,forward,close] = viewer.querySelectorAll('button');
+  back.onclick = () => select(pos-1);
+  forward.onclick = () => select(pos+1);
+  close.onclick = () => viewer.close();
+  viewer.onkeydown = e => {
+    if (e.key === 'ArrowLeft') back.click();
+    if (e.key === 'ArrowRight') forward.click();
+  };
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+  const watch = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    watch.unobserve(entry.target);
+    entry.target.animate([{opacity:.4,transform:'translateY(24px)'},{opacity:1,transform:'none'}],
+      {duration:580,easing:'cubic-bezier(.18,.75,.2,1)'});
+  }),{threshold:.08});
+  document.querySelectorAll('.piece,.chapter-images,.example,.studio-note').forEach(node=>watch.observe(node));
+}
