@@ -168,7 +168,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .chapter-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:16px}
 .chapter-images img{width:100%;height:auto}
 .chapter-images img.full,.chapter-images img:last-child:nth-child(odd){grid-column:1/-1}
-.case-details{position:sticky;top:112px;align-self:start;height:calc(100dvh - 140px);display:flex;flex-direction:column;min-height:560px;overflow:auto;scrollbar-width:thin}
+.case-details{position:sticky;top:var(--case-top,112px);align-self:start;display:flex;flex-direction:column;min-height:calc(100dvh - 140px);overflow:visible}
 .case-details h1{font-size:64px;margin:0 0 16px}
 .case-tagline{font-size:24px;margin-bottom:32px}
 .case-scope{color:#aaa;font-size:12px;margin-bottom:32px}
@@ -466,7 +466,7 @@ body:has(.viewer[open]){overflow:hidden}
 .signature svg{display:block;width:100%;height:auto;overflow:visible}
 .glass-hit{position:absolute;inset:0 auto 0 53.8324%;width:6.25%;height:100%;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 .glass-hit canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
-.glass-hit canvas,.flat-mark{transition:opacity .18s}
+.glass-hit canvas,.flat-mark{transition:opacity .34s ease-in-out}
 .signature.glassy .flat-mark{opacity:0}
 .glassy canvas{opacity:1}
 .stage{width:100%;isolation:isolate;min-height:clamp(400px,39vw,710px)}
@@ -515,3 +515,24 @@ body:has(.viewer[open]){overflow:hidden}
 .line-window{position:absolute;overflow:hidden;pointer-events:none;user-select:none;z-index:1}
 @media(prefers-reduced-motion:no-preference){.rise-ready{opacity:0}}
 
+
+/* One document scroller. Compress the sidebar before switching to inline reading. */
+.case-details .case-accordion,.case-details .case-bottom{flex-shrink:0}
+@media(min-width:761px) and (max-height:930px){
+ .case-details{top:var(--case-top,96px)}
+ .case-details h1{font-size:clamp(40px,3.6vw,56px);margin-bottom:10px}
+ .case-details .case-tagline{font-size:20px;line-height:1.32;margin-bottom:14px}
+ .case-details .case-scope{margin-bottom:12px}
+ .case-accordion button{padding:10px 0}
+ .case-accordion .accordion-body p{font-size:15px;padding-bottom:14px}
+ .case-bottom{padding-top:16px}
+ .case-bottom .next-project{padding:12px 18px}
+ .case-bottom .next-project h2{margin-top:2px}
+ .case-bottom .meta{margin-top:12px}
+}
+@media(min-width:761px) and (max-height:620px){
+ .case-details{position:static;height:auto}
+ .case-accordion,.case-bottom{display:none}
+ .mobile-chapter-body,.mobile-case-links{display:block;margin:16px 0}
+}
+@media(max-width:760px),(max-height:620px){.case-details{position:relative;top:auto}}

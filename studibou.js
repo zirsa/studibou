@@ -29,6 +29,16 @@ document.querySelectorAll('.accordion').forEach(group => {
 
 const gallery = document.querySelector('.case-gallery');
 if (gallery) {
+  const sidebar = document.querySelector('.case-details');
+  // Let a tall panel travel with the page until its last link is visible.
+  function fitPanel() {
+    const offset = innerHeight <= 930 ? 96 : 112;
+    if (innerWidth <= 760 || innerHeight <= 620) { sidebar.style.removeProperty('--case-top'); return; }
+    sidebar.style.setProperty('--case-top', Math.min(offset, innerHeight - sidebar.offsetHeight - 18) + 'px');
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(fitPanel).observe(sidebar);
+  addEventListener('resize',fitPanel);
+  fitPanel();
   const chapters = gallery.querySelectorAll('.chapter');
   const items = document.querySelectorAll('.case-accordion .accordion-item');
   const bar = document.querySelector('.reading-progress span');
@@ -217,62 +227,72 @@ if (mark) {
   const canvas = mark.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   let frame = 0, t0 = 0, hover = false, focus = false, until = 0;
-  const turn = 3400;
+  const turn = 9600;
   function draw(time) {
-    const angle = quiet.matches ? .55 : (time-t0)*2*Math.PI/turn + .32;
+    const phase = Math.max(0,time-t0)*2*Math.PI/turn;
+    const angle = quiet.matches ? .55 : .42 + phase - .32*Math.sin(phase);
     const c = Math.cos(angle), s = Math.sin(angle);
     ctx.setTransform(canvas.width/80,0,0,canvas.height/343.551,canvas.width/2,0);
     ctx.clearRect(-40,0,80,344);
     function block(y,h,r,b,depth) {
-      const segments = 96, rows = [];
-      // Rounded rectangular cross sections, narrowing only below the shoulder.
-      for (let j=0;j<=segments;j++) {
-        const a = j*Math.PI*2/segments;
-        const rounded = v=>Math.sign(v)*Math.pow(Math.abs(v),.48);
-        const x=rounded(Math.cos(a)), z=rounded(Math.sin(a))*depth;
-        const project = width=>x*width*c+z*s;
-        rows.push({top:project(r),bottom:project(b),z:z*c-x*r*s});
-      }
-      const sides=[];
-      for(let j=0;j<segments;j++){
-        const a=rows[j], d=rows[j+1];
-        if(d.top<=a.top) continue;
-        const normal=Math.atan2(a.z-d.z,d.top-a.top);
-        const light=Math.pow(Math.max(0,Math.cos(normal+.62+.24*s)),24);
-        const rim=Math.pow(Math.abs(Math.sin(normal)),3);
-        const shine=Math.min(1,light*.94+rim*.92);
-        sides.push({a,d,shine});
-      }
-      const edge=Math.max(...rows.map(p=>p.top));
-      const end=Math.max(...rows.map(p=>p.bottom));
-      const shoulder=r===b?0:h*.56;
-      function outline(){
+      // Project a rounded rectangular section. The moving rear edge shows
+      // through the front face, with a second reflection on the inside wall.
+      const span = radius => Math.pow(Math.abs(radius*c)**1.45 + Math.abs(depth*s)**1.45,1/1.45);
+      const top=span(r), bottom=span(b), shoulder=r===b ? h*.48 : h*.55;
+      const tilt=Math.sin(2*angle), edge=top*.78*tilt;
+      ctx.save();
+      ctx.translate(0,y);
+      function outline(inset=0) {
+        const a=top-inset, d=bottom-inset, k=Math.min(11-inset*.45,d*.74);
         ctx.beginPath();
-        ctx.moveTo(-edge+5,y);ctx.lineTo(edge-5,y);ctx.quadraticCurveTo(edge,y,edge,y+5);
-        ctx.lineTo(edge,y+shoulder+4);ctx.lineTo(end,y+h-5);ctx.quadraticCurveTo(end,y+h,end-5,y+h);
-        ctx.lineTo(-end+5,y+h);ctx.quadraticCurveTo(-end,y+h,-end,y+h-5);
-        ctx.lineTo(-edge,y+shoulder+4);ctx.lineTo(-edge,y+5);ctx.quadraticCurveTo(-edge,y,-edge+5,y);
+        ctx.moveTo(-a+k,inset);
+        ctx.bezierCurveTo(-a+1,inset,-a,inset+k*.46,-a,inset+k);
+        ctx.lineTo(-a,shoulder);
+        ctx.lineTo(-d,h-k-inset);
+        ctx.quadraticCurveTo(-d,h-inset,-d+k,h-inset);
+        ctx.lineTo(d-k,h-inset);
+        ctx.quadraticCurveTo(d,h-inset,d,h-k-inset);
+        ctx.lineTo(a,shoulder);ctx.lineTo(a,inset+k);
+        ctx.quadraticCurveTo(a,inset,a-k,inset);
         ctx.closePath();
       }
-      ctx.save();outline();ctx.clip();
-      const ruby=ctx.createLinearGradient(-edge,0,edge,0);
-      ['#600006','#ff7964','#fb2a17','#b20604','#ff3820','#790006'].forEach((col,i)=>ruby.addColorStop([0,.08,.22,.64,.88,1][i],col));
-      ctx.fillStyle=ruby;ctx.fillRect(-edge,y,edge*2,h);
-      for(const {a,d,shine} of sides){
-        ctx.fillStyle='rgba(255,238,217,'+shine*.78+')';
-        ctx.beginPath();ctx.moveTo(a.top-.16,y);ctx.lineTo(d.top+.16,y);ctx.lineTo(d.top+.16,y+shoulder);
-        ctx.lineTo(d.bottom+.16,y+h);ctx.lineTo(a.bottom-.16,y+h);ctx.lineTo(a.top-.16,y+shoulder);ctx.fill();
-      }
-      const reflection=ctx.createLinearGradient(0,y,0,y+h);
-      const band=.32+.17*s;
-      [[0,'#fff7'],[.045,'#fff0'],[band,'#fff0'],[band+.08,'#fff6'],[band+.085,'#fff0'],[.83,'#52000644'],[.97,'#ffad9777'],[1,'#fff9']].forEach(([p,col])=>reflection.addColorStop(p,col));
-      ctx.fillStyle=reflection;ctx.fillRect(-edge,y,edge*2,h);
-      outline();ctx.strokeStyle='#790908';ctx.lineWidth=2.4;ctx.stroke();
-      outline();ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();
+      const wash=(grad,stops)=>{
+        stops.forEach(([p,col])=>grad.addColorStop(p,col));
+        ctx.fillStyle=grad;ctx.fillRect(-top,0,2*top,h);
+      };
+      outline();ctx.clip();
+      wash(ctx.createLinearGradient(-top,0,top,0),[
+        [0,'#990508'],[.035,'#ff3226'],[.09,'#ffd9cacc'],[.15,'#fa3926bd'],
+        [.28,'#fa30156b'],[.5,'#ff92733d'],[.69,'#ff60406e'],[.86,'#e70f05bf'],
+        [.91,'#920006e0'],[.97,'#ffb3a6'],[1,'#da1203']]);
+      wash(ctx.createLinearGradient(0,0,0,h),[[0,'#8b0001ce'],[.035,'#ffcab875'],[.12,'#fff4'],
+        [.42,'#ff3a1111'],[.78,'#ff1e0c69'],[.93,'#b4000b99'],[.985,'#ffb999cc'],[1,'#830007']]);
+      // Rounded glass meniscus and the internal ruby facet.
+      ctx.beginPath();ctx.moveTo(-top,0);ctx.lineTo(edge-3,0);
+      ctx.bezierCurveTo(edge+7,h*.26,edge-10,h*.62,edge*.64,h);
+      ctx.lineTo(-top,h);ctx.closePath();
+      const facet=ctx.createLinearGradient(-top,0,edge+5,0);
+      facet.addColorStop(0,'#9e00024d');facet.addColorStop(.83,'#ff13061c');facet.addColorStop(1,'#fff7');
+      ctx.fillStyle=facet;ctx.fill();
+      const shine=(x,yy,rx,ry,alpha,rotation)=>{
+        ctx.save();ctx.translate(x,yy);ctx.rotate(rotation);ctx.scale(rx,ry);
+        const g=ctx.createRadialGradient(0,0,0,0,0,1);
+        g.addColorStop(0,'rgba(255,255,255,'+alpha+')');
+        g.addColorStop(.42,'rgba(255,250,235,'+alpha*.76+')');g.addColorStop(1,'#fff0');
+        ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+      };
+      shine(-top*.66+4*s,h*.24,3.8,h*.32,1,.045);
+      shine(top*.61-5*c,h*.7,2.9,h*.32,.95,.065);
+      shine(-top*.2,6,top*.84,4,1,-.08);
+      shine(bottom*.22,h-5,bottom*.84,3,1,-.08);
+      shine(top*.36*s,h*(.36+.2*c),top*1.48,Math.min(14,h*.16),.88,-.48+.18*s);
+      shine(top*.4*s,h*(.36+.2*c)+4,top*1.1,1.5,.98,-.48+.18*s);
+      outline();ctx.strokeStyle='#aa0a0b';ctx.lineWidth=2.8;ctx.stroke();
+      outline(2);ctx.strokeStyle='#fff9';ctx.lineWidth=1.65;ctx.stroke();
       ctx.restore();
     }
-    block(4.77,245.74,26.24,19.56,12);
-    block(288.2,50.58,25.29,25.29,12);
+    block(4.77,245.74,26.24,19.56,16);
+    block(288.2,50.58,25.29,25.29,16);
     if (!quiet.matches && (hover || focus || time<until)) frame=requestAnimationFrame(draw);
     else frame=0;
     if(!hover && !focus && time>=until)mark.parentElement.classList.remove('glassy');
@@ -293,3 +313,4 @@ if (mark) {
   mark.onblur=()=>{focus=false;stop()};
   mark.onclick=()=>{if(!hover){until=performance.now()+turn;play();setTimeout(stop,turn+50)}};
 }
+
